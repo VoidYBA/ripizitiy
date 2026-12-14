@@ -174,6 +174,18 @@ local OldSP_UserAnimId = "rbxassetid://6048287117"
 local InvisAnimId = "rbxassetid://72675993856360"
 local SP_T_KEY = "T"
 local DEFAULT_WALKSPEED = 16
+local currentWeatherIndex = 1
+local weatherValues = {"Sunny", "Rainy", "Foggy", "Snowy"}
+local originalFOV = camera.FieldOfView
+local OldBoxing_AnimId1 = "rbxassetid://11886827025"
+local OldBoxing_AnimId2 = "rbxassetid://11886825775"
+local OldBoxing_Replacement1 = "rbxassetid://4211804997"
+local OldBoxing_Replacement2 = "rbxassetid://4095625816"
+local oldBoxingTracks = {}
+local lastDashTime = 0
+local lastSPTTime = 0
+local spTSpinning = false
+local shuffleBlockUntil = 0
 local oldSPTrack = nil
 local oldSPStandTrack = nil
 local invisTrack = nil
@@ -186,27 +198,14 @@ local skyboxOriginalColor = nil
 local infJumpConn = nil
 local circlePart = nil
 local aspectConn = nil
-local originalFOV = camera.FieldOfView
 local lowHpSoundPlayed = false
 local trackers = {}
 local itemESPObjects = {}
 local aimActive = false
 local aimTarget = nil
 local originalAimCFrame = nil
-local OldBoxing_AnimId1 = "rbxassetid://11886827025"
-local OldBoxing_AnimId2 = "rbxassetid://11886825775"
-local OldBoxing_Replacement1 = "rbxassetid://4211804997"
-local OldBoxing_Replacement2 = "rbxassetid://4095625816"
-local oldBoxingTracks = {}
-local lastDashTime = 0
-local lastSPTTime = 0
-local spTSpinning = false
-local shuffleBlockUntil = 0
-local currentWeatherIndex = 1
-local weatherValues = {"Sunny", "Rainy", "Foggy", "Snowy"}
-local skyboxOriginalBrightness = nil
-local skyboxOriginalFogEnd = nil
-local skyboxOriginalFogStart = nil
+local noclipEnabled = false
+local noclipConnection = nil
 
 local function getStandMorph()
     local living = Workspace:FindFirstChild("Living")
@@ -403,6 +402,30 @@ local function disableFly()
     if hum then hum.WalkSpeed = DEFAULT_WALKSPEED end
 end
 
+local function setNoclip(state)
+    noclipEnabled = state
+    if state then
+        if noclipConnection then noclipConnection:Disconnect() end
+        noclipConnection = RunService.Stepped:Connect(function()
+            if noclipEnabled and player.Character then
+                for _, part in pairs(player.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then part.CanCollide = false end
+                end
+            end
+        end)
+    else
+        if noclipConnection then
+            noclipConnection:Disconnect()
+            noclipConnection = nil
+        end
+        if player.Character then
+            for _, part in pairs(player.Character:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = true end
+            end
+        end
+    end
+end
+
 Pride = Pride or {}
 Pride.Config = config
 Pride.Player = player
@@ -462,16 +485,9 @@ Pride.OldBoxing_Replacement1 = OldBoxing_Replacement1
 Pride.OldBoxing_Replacement2 = OldBoxing_Replacement2
 Pride.OldBoxing_AnimId1 = OldBoxing_AnimId1
 Pride.OldBoxing_AnimId2 = OldBoxing_AnimId2
-Pride.Camera = camera
 Pride.OriginalFOV = originalFOV
 Pride.SkyboxOriginalColor = function() return skyboxOriginalColor end
 Pride.SetSkyboxOriginalColor = function(c) skyboxOriginalColor = c end
-Pride.SkyboxOriginalBrightness = function() return skyboxOriginalBrightness end
-Pride.SetSkyboxOriginalBrightness = function(v) skyboxOriginalBrightness = v end
-Pride.SkyboxOriginalFogEnd = function() return skyboxOriginalFogEnd end
-Pride.SetSkyboxOriginalFogEnd = function(v) skyboxOriginalFogEnd = v end
-Pride.SkyboxOriginalFogStart = function() return skyboxOriginalFogStart end
-Pride.SetSkyboxOriginalFogStart = function(v) skyboxOriginalFogStart = v end
 Pride.CirclePart = function() return circlePart end
 Pride.SetCirclePart = function(p) circlePart = p end
 Pride.AspectConn = function() return aspectConn end
@@ -501,11 +517,11 @@ Pride.SetOriginalAutoRotate = function(v) originalAutoRotate = v end
 Pride.CurrentWeatherIndex = function() return currentWeatherIndex end
 Pride.SetCurrentWeatherIndex = function(v) currentWeatherIndex = v end
 Pride.WeatherValues = weatherValues
-Pride.SkyboxColor = config.SkyboxColor
 Pride.FlyState = FlyState
 Pride.ClearFlyConnections = clearFlyConnections
 Pride.EnableFlyNoClip = enableFlyNoClip
 Pride.DisableFlyNoClip = disableFlyNoClip
+Pride.SetNoclip = setNoclip
 
 Pride.Utils = {}
 
@@ -782,22 +798,14 @@ Pride.AutoSell = loadModule("autosell")
 Pride.AutoBuy = loadModule("autobuy")
 Pride.ThreeDOff = loadModule("3doff")
 Pride.StandFarm = loadModule("standfarm")
-
-if not Pride.AutoBlock then warn("[Pride Hub] autoblock module failed") end
-if not Pride.ESP then warn("[Pride Hub] esp module failed") end
-if not Pride.Barrage then warn("[Pride Hub] barrage module failed") end
-if not Pride.SFE then warn("[Pride Hub] sfe module failed") end
-if not Pride.AutoFarm then warn("[Pride Hub] autofarm module failed") end
-if not Pride.AutoSell then warn("[Pride Hub] autosell module failed") end
-if not Pride.AutoBuy then warn("[Pride Hub] autobuy module failed") end
-if not Pride.ThreeDOff then warn("[Pride Hub] 3doff module failed") end
-if not Pride.StandFarm then warn("[Pride Hub] standfarm module failed") end
+Pride.SkinChanger = loadModule("skinchanger")
 
 local PlayerTab = Window:Tab({ Title = "Player 🏃", Icon = "user" })
 local ModifiersTab = Window:Tab({ Title = "Modifiers ✨", Icon = "sparkles" })
 local VisualsTab = Window:Tab({ Title = "Visuals 👁", Icon = "eye" })
 local AutofarmTab = Window:Tab({ Title = "Autofarm 🌾", Icon = "leaf" })
 local StandFarmTab = Window:Tab({ Title = "Stand Farm 🎯", Icon = "target" })
+local SkinChangerTab = Window:Tab({ Title = "Skin Changer 🎨", Icon = "palette" })
 local SettingsTab = Window:Tab({ Title = "Settings ⚙", Icon = "settings" })
 
 local PlayerSection1 = PlayerTab:Section({ Title = "Move Stacking Boxing Shuffle" })
@@ -866,31 +874,6 @@ PlayerSection4:Toggle({ Title = "Enable Invis", Value = config.Invis_Enabled, Ca
 end })
 
 local PlayerSectionNoclip = PlayerTab:Section({ Title = "Noclip" })
-local noclipEnabled = false
-local noclipConnection = nil
-local function setNoclip(state)
-    noclipEnabled = state
-    if state then
-        if noclipConnection then noclipConnection:Disconnect() end
-        noclipConnection = RunService.Stepped:Connect(function()
-            if noclipEnabled and player.Character then
-                for _, part in pairs(player.Character:GetDescendants()) do
-                    if part:IsA("BasePart") then part.CanCollide = false end
-                end
-            end
-        end)
-    else
-        if noclipConnection then
-            noclipConnection:Disconnect()
-            noclipConnection = nil
-        end
-        if player.Character then
-            for _, part in pairs(player.Character:GetDescendants()) do
-                if part:IsA("BasePart") then part.CanCollide = true end
-            end
-        end
-    end
-end
 PlayerSectionNoclip:Toggle({ Title = "Enable Noclip", Value = false, Callback = function(v) setNoclip(v) end })
 
 local PlayerSection5 = PlayerTab:Section({ Title = "Auto Barrage" })
@@ -1239,6 +1222,37 @@ StandFarmSection:Dropdown({
         if Pride.StandFarm then Pride.StandFarm.SetWanted(selected) end
     end
 })
+
+if Pride.SkinChanger then
+    local skinTabSection = SkinChangerTab:Section({ Title = "Select Stand" })
+    skinTabSection:Dropdown({
+        Title = "Stand",
+        Values = Pride.SkinChanger.GetStandNames(),
+        Default = Pride.SkinChanger.GetStandNames()[1],
+        Callback = function(selected)
+            Pride.SkinChanger.ApplyByStand(selected)
+        end,
+    })
+
+    local skinButtonsSection = SkinChangerTab:Section({ Title = "Skins" })
+    for _, skin in ipairs(Pride.SkinChanger.SKINS_CONFIG) do
+        local hasId = skin.Id and skin.Id ~= ""
+        skinButtonsSection:Button({
+            Title = hasId and skin.Name or (skin.Name .. " — No skin yet"),
+            Callback = function()
+                Pride.SkinChanger.Apply(skin.Name)
+            end,
+        })
+    end
+
+    local skinOrigBtn = SkinChangerTab:Section({ Title = "Reset" })
+    skinOrigBtn:Button({
+        Title = "Original Stand (Off)",
+        Callback = function()
+            Pride.SkinChanger.Clear()
+        end,
+    })
+end
 
 local WatermarkGui = Instance.new("ScreenGui")
 WatermarkGui.Name = "PrideWatermark"
@@ -1768,12 +1782,15 @@ _G.PrideHubUnload = function()
     if Pride.SFE then Pride.SFE.Clear() end
     if Pride.Barrage then Pride.Barrage.Reset() end
     if Pride.ESP then Pride.ESP.ClearAll() end
+    if Pride.SkinChanger then Pride.SkinChanger.Cleanup() end
     if noclipConnection then pcall(function() noclipConnection:Disconnect() end) end
     if infJumpConn then pcall(function() infJumpConn:Disconnect() end) end
     if aspectConn then pcall(function() aspectConn:Disconnect() end) end
 end
 
-applyFPSCap = function(cap) if setfpscap then pcall(setfpscap, cap) end end
+local function applyFPSCap(cap)
+    if setfpscap then pcall(setfpscap, cap) end
+end
 applyFPSCap(AutofarmConfig.FPSCap)
 
 _G.VoidYBAFarm = {
@@ -1785,5 +1802,6 @@ _G.VoidYBAFarm = {
         if Pride.ThreeDOff then Pride.ThreeDOff.Cleanup() end
         if Pride.StandFarm then Pride.StandFarm.Cleanup() end
         if Pride.SFE then Pride.SFE.Clear() end
+        if Pride.SkinChanger then Pride.SkinChanger.Cleanup() end
     end
 }
