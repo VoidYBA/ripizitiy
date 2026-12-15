@@ -90,8 +90,6 @@ local config = {
     AutoBlock_Enabled = false,
     Tracker_Enabled = false,
     ItemESP_Enabled = false,
-    Circle_Enabled = false,
-    Circle_Color = Color3.fromRGB(255, 255, 255),
     SkyboxColor = "255, 255, 255",
     SFE_Enabled = false,
     SFE_Spam = false,
@@ -114,11 +112,10 @@ local function saveConfig()
         pcall(function()
             local toSave = {}
             for k, v in pairs(config) do
-                if k ~= "Circle_Color" and k ~= "SFE_Targets" then
+                if k ~= "SFE_Targets" then
                     toSave[k] = v
                 end
             end
-            toSave.Circle_Color = {config.Circle_Color.R, config.Circle_Color.G, config.Circle_Color.B}
             writefile(configPath, HttpService:JSONEncode(toSave))
         end)
     end
@@ -129,9 +126,7 @@ local function loadConfig()
         pcall(function()
             local decoded = HttpService:JSONDecode(readfile(configPath))
             for k, v in pairs(decoded) do
-                if k == "Circle_Color" and type(v) == "table" then
-                    config.Circle_Color = Color3.fromRGB(v[1], v[2], v[3])
-                elseif config[k] ~= nil then
+                if config[k] ~= nil then
                     config[k] = v
                 end
             end
@@ -196,7 +191,6 @@ local connections = {}
 local originalAutoRotate = true
 local skyboxOriginalColor = nil
 local infJumpConn = nil
-local circlePart = nil
 local aspectConn = nil
 local lowHpSoundPlayed = false
 local trackers = {}
@@ -488,8 +482,6 @@ Pride.OldBoxing_AnimId2 = OldBoxing_AnimId2
 Pride.OriginalFOV = originalFOV
 Pride.SkyboxOriginalColor = function() return skyboxOriginalColor end
 Pride.SetSkyboxOriginalColor = function(c) skyboxOriginalColor = c end
-Pride.CirclePart = function() return circlePart end
-Pride.SetCirclePart = function(p) circlePart = p end
 Pride.AspectConn = function() return aspectConn end
 Pride.SetAspectConn = function(c) aspectConn = c end
 Pride.InfJumpConn = function() return infJumpConn end
@@ -799,6 +791,8 @@ Pride.AutoBuy = loadModule("autobuy")
 Pride.ThreeDOff = loadModule("3doff")
 Pride.StandFarm = loadModule("standfarm")
 Pride.SkinChanger = loadModule("skinchanger")
+Pride.Finishers = loadModule("finishers")
+Pride.Emotes = loadModule("emotes")
 
 local PlayerTab = Window:Tab({ Title = "Player 🏃", Icon = "user" })
 local ModifiersTab = Window:Tab({ Title = "Modifiers ✨", Icon = "sparkles" })
@@ -806,6 +800,7 @@ local VisualsTab = Window:Tab({ Title = "Visuals 👁", Icon = "eye" })
 local AutofarmTab = Window:Tab({ Title = "Autofarm 🌾", Icon = "leaf" })
 local StandFarmTab = Window:Tab({ Title = "Stand Farm 🎯", Icon = "target" })
 local SkinChangerTab = Window:Tab({ Title = "Skin Changer 🎨", Icon = "palette" })
+local UnlockerTab = Window:Tab({ Title = "Unlocker 🔓", Icon = "unlock" })
 local SettingsTab = Window:Tab({ Title = "Settings ⚙", Icon = "settings" })
 
 local PlayerSection1 = PlayerTab:Section({ Title = "Move Stacking Boxing Shuffle" })
@@ -983,15 +978,20 @@ VisSection1:Toggle({ Title = "Chams Outline", Value = config.ESP_ChamsOutline, C
     if Pride.ESP then Pride.ESP.SetChamsOutline(v) end
     saveConfig()
 end })
+VisSection1:Toggle({ Title = "Enable Tracker", Value = config.Tracker_Enabled, Callback = function(v) config.Tracker_Enabled = v saveConfig() end })
 
 local VisSection2 = VisualsTab:Section({ Title = "Hide Name" })
-VisSection2:Toggle({ Title = "Enable Hide Name", Value = config.HideNick_Enabled, Callback = function(v) config.HideNick_Enabled = v saveConfig() end })
+VisSection2:Toggle({ Title = "Enable Hide Name", Value = config.HideNick_Enabled, Callback = function(v)
+    config.HideNick_Enabled = v
+    if v then enableHideNick() else disableHideNick() end
+    saveConfig()
+end })
 VisSection2:Input({ Title = "Replacement Text", Value = config.HideNick_Text, Callback = function(text) config.HideNick_Text = text saveConfig() end })
 
 local VisSection3 = VisualsTab:Section({ Title = "Camera FOV" })
 VisSection3:Toggle({ Title = "Enable FOV", Value = config.FOV_Enabled, Callback = function(v)
     config.FOV_Enabled = v
-    camera.FieldOfView = v and config.FOV_Value or originalFOV
+    if not v then camera.FieldOfView = originalFOV end
     saveConfig()
 end })
 VisSection3:Slider({ Title = "FOV Value", Min = 50, Max = 120, Step = 1, Default = config.FOV_Value, Callback = function(v)
@@ -1017,37 +1017,8 @@ VisSection4:Slider({ Title = "Aspect Ratio Value", Min = 0.1, Max = 1, Step = 0.
     saveConfig()
 end })
 
-local VisSection5 = VisualsTab:Section({ Title = "Player Tracker" })
-VisSection5:Toggle({ Title = "Enable Tracker", Value = config.Tracker_Enabled, Callback = function(v) config.Tracker_Enabled = v saveConfig() end })
-
 local VisSection6 = VisualsTab:Section({ Title = "Item ESP" })
 VisSection6:Toggle({ Title = "Enable Item ESP", Value = config.ItemESP_Enabled, Callback = function(v) config.ItemESP_Enabled = v saveConfig() end })
-
-local VisSection7 = VisualsTab:Section({ Title = "Circle Visual" })
-VisSection7:Toggle({ Title = "Enable Circle", Value = config.Circle_Enabled, Callback = function(v)
-    config.Circle_Enabled = v
-    if circlePart then circlePart:Destroy() circlePart = nil end
-    if v then
-        circlePart = Instance.new("Part")
-        circlePart.Shape = Enum.PartType.Cylinder
-        circlePart.Size = Vector3.new(0.1, 5, 5)
-        circlePart.Anchored = true
-        circlePart.CanCollide = false
-        circlePart.Material = Enum.Material.Neon
-        circlePart.Color = config.Circle_Color
-        circlePart.Transparency = 0.5
-        circlePart.Parent = Workspace
-    end
-    saveConfig()
-end })
-VisSection7:Input({ Title = "Color (R,G,B)", Value = tostring(config.Circle_Color), Callback = function(text)
-    local r, g, b = text:match("(%d+),%s*(%d+),%s*(%d+)")
-    if r and g and b then
-        config.Circle_Color = Color3.fromRGB(tonumber(r), tonumber(g), tonumber(b))
-        if circlePart then circlePart.Color = config.Circle_Color end
-        saveConfig()
-    end
-end })
 
 local VisSection8 = VisualsTab:Section({ Title = "Watermark" })
 VisSection8:Toggle({ Title = "Enable Watermark", Value = config.Watermark_Enabled, Callback = function(v)
@@ -1254,6 +1225,45 @@ if Pride.SkinChanger then
     })
 end
 
+if Pride.Finishers then
+    local unlockerFinSection = UnlockerTab:Section({ Title = "Finishers" })
+    unlockerFinSection:Toggle({ Title = "Enable Finisher System", Value = true, Callback = function(v)
+        Pride.Finishers.SetEnabled(v)
+    end })
+    unlockerFinSection:Slider({ Title = "Cooldown (s)", Min = 0, Max = 30, Step = 0.5, Default = 4, Callback = function(v)
+        Pride.Finishers.SetCooldown(v)
+    end })
+    unlockerFinSection:Button({ Title = "Test Selected Finisher", Callback = function()
+        Pride.Finishers.Test()
+    end })
+
+    local finisherDropdown = unlockerFinSection:Dropdown({
+        Title = "Selected Finisher",
+        Values = {},
+        Default = nil,
+        Callback = function(v)
+            Pride.Finishers.SetSelected(v)
+        end,
+    })
+
+    local function refreshFinishersDropdown()
+        local names = Pride.Finishers.FinisherNames
+        if #names == 0 then return end
+        pcall(function() finisherDropdown:Refresh(names, true) end)
+    end
+    refreshFinishersDropdown()
+end
+
+if Pride.Emotes then
+    local unlockerEmoteSection = UnlockerTab:Section({ Title = "Emotes" })
+    unlockerEmoteSection:Button({ Title = "Unlock All YBA Emotes", Callback = function()
+        Pride.Emotes.UnlockAll()
+    end })
+    unlockerEmoteSection:Button({ Title = "Hook Network (Emotes)", Callback = function()
+        Pride.Emotes.HookNetwork()
+    end })
+end
+
 local WatermarkGui = Instance.new("ScreenGui")
 WatermarkGui.Name = "PrideWatermark"
 WatermarkGui.ResetOnSpawn = false
@@ -1309,6 +1319,40 @@ BTText.Parent = BTRect
 
 if Pride.Barrage then Pride.Barrage.SetUI(BTText, BTRect) end
 
+local function hideNick()
+    local targetName = player.Name
+    local replacement = config.HideNick_Text
+    local function process(gui)
+        if gui:IsA("TextLabel") or gui:IsA("TextButton") or gui:IsA("TextBox") then
+            if gui.Text == targetName then gui.Text = replacement end
+        end
+    end
+    for _, gui in ipairs(player.PlayerGui:GetDescendants()) do process(gui) end
+    for _, gui in ipairs(Workspace:GetDescendants()) do process(gui) end
+end
+
+local hideNickConn = nil
+
+local function enableHideNick()
+    if hideNickConn then return end
+    hideNickConn = Workspace.DescendantAdded:Connect(function(obj)
+        if config.HideNick_Enabled then
+            task.wait()
+            if config.HideNick_Enabled and obj and obj.Parent then
+                if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+                    if obj.Text == player.Name then obj.Text = config.HideNick_Text end
+                end
+            end
+        end
+    end)
+end
+
+local function disableHideNick()
+    if hideNickConn then hideNickConn:Disconnect() hideNickConn = nil end
+end
+
+if config.HideNick_Enabled then enableHideNick() end
+
 task.spawn(function()
     while task.wait(1) do
         if config.Watermark_Enabled then
@@ -1328,6 +1372,7 @@ task.spawn(function()
         elseif Pride.ESP then
             for _, p in ipairs(Players:GetPlayers()) do Pride.ESP.Update(p) end
         end
+        if config.HideNick_Enabled then hideNick() end
     end
 end)
 
@@ -1535,42 +1580,71 @@ RunService.Heartbeat:Connect(function(dt)
         end
     end
     if config.ItemESP_Enabled then
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("Tool") or obj:IsA("Accessory") or obj.Name:find("Spawn") then
-                if not itemESPObjects[obj] then
-                    local box = Instance.new("BoxHandleAdornment")
-                    box.Size = obj:IsA("BasePart") and obj.Size or Vector3.new(2,2,2)
-                    box.Adornee = obj
-                    box.AlwaysOnTop = true
-                    box.ZIndex = 5
-                    box.Transparency = 0.5
-                    box.Color3 = Color3.fromRGB(255, 255, 0)
-                    box.Parent = obj
-                    itemESPObjects[obj] = box
+        local spawns = Workspace:FindFirstChild("Item_Spawns")
+        local itemsFolder = spawns and spawns:FindFirstChild("Items")
+        if itemsFolder then
+            for _, model in ipairs(itemsFolder:GetChildren()) do
+                if model:IsA("Model") then
+                    local prox = model:FindFirstChildWhichIsA("ProximityPrompt", true)
+                    local itemName = prox and prox.ObjectText and prox.ObjectText ~= "" and prox.ObjectText or model.Name
+                    local box = itemESPObjects[model]
+                    if not box or not box.ad or not box.ad.Parent then
+                        if box then
+                            if box.ad then box.ad:Destroy() end
+                            if box.bb then box.bb:Destroy() end
+                        end
+                        local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+                        if root then
+                            local ad = Instance.new("BoxHandleAdornment")
+                            ad.Size = root.Size + Vector3.new(0.5, 0.5, 0.5)
+                            ad.Adornee = root
+                            ad.AlwaysOnTop = true
+                            ad.ZIndex = 5
+                            ad.Transparency = 0.4
+                            ad.Color3 = Color3.fromRGB(255, 255, 0)
+                            ad.Parent = root
+                            local bb = Instance.new("BillboardGui")
+                            bb.Size = UDim2.new(0, 150, 0, 20)
+                            bb.StudsOffset = Vector3.new(0, 2, 0)
+                            bb.AlwaysOnTop = true
+                            bb.Parent = root
+                            local tl = Instance.new("TextLabel")
+                            tl.Size = UDim2.new(1, 0, 1, 0)
+                            tl.BackgroundTransparency = 1
+                            tl.Text = itemName
+                            tl.TextColor3 = Color3.fromRGB(255, 255, 0)
+                            tl.TextSize = 14
+                            tl.Font = Enum.Font.GothamBold
+                            tl.Parent = bb
+                            itemESPObjects[model] = { ad = ad, bb = bb, tl = tl }
+                        end
+                    else
+                        if box.tl then box.tl.Text = itemName end
+                    end
                 end
             end
         end
+        for model, data in pairs(itemESPObjects) do
+            if not model or not model.Parent then
+                if data.ad then data.ad:Destroy() end
+                if data.bb then data.bb:Destroy() end
+                itemESPObjects[model] = nil
+            end
+        end
     else
-        for obj, box in pairs(itemESPObjects) do
-            box:Destroy()
-            itemESPObjects[obj] = nil
+        for model, data in pairs(itemESPObjects) do
+            if data.ad then data.ad:Destroy() end
+            if data.bb then data.bb:Destroy() end
+            itemESPObjects[model] = nil
         end
     end
     if config.SFE_Enabled and Pride.SFE then Pride.SFE.Apply() end
-    if config.Circle_Enabled and circlePart then
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        if hrp then
-            local rayOrigin = Vector3.new(hrp.Position.X, hrp.Position.Y + 50, hrp.Position.Z)
-            local rayDirection = Vector3.new(0, -100, 0)
-            local rayParams = RaycastParams.new()
-            rayParams.FilterDescendantsInstances = {char, circlePart}
-            rayParams.FilterType = Enum.RaycastFilterType.Exclude
-            local result = Workspace:Raycast(rayOrigin, rayDirection, rayParams)
-            if result then
-                circlePart.CFrame = CFrame.new(result.Position + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
-            else
-                circlePart.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y - 3, hrp.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
-            end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if config.FOV_Enabled then
+        if camera.FieldOfView ~= config.FOV_Value then
+            camera.FieldOfView = config.FOV_Value
         end
     end
 end)
@@ -1770,8 +1844,12 @@ _G.PrideHubUnload = function()
     if Window then Window:Destroy() end
     if WatermarkGui then WatermarkGui:Destroy() end
     if BlockTimerGui then BlockTimerGui:Destroy() end
-    if circlePart then circlePart:Destroy() end
+    if hideNickConn then pcall(function() hideNickConn:Disconnect() end) end
     for p, line in pairs(trackers) do line:Remove() end
+    for model, data in pairs(itemESPObjects) do
+        if data.ad then data.ad:Destroy() end
+        if data.bb then data.bb:Destroy() end
+    end
     for _, data in ipairs(oldBoxingTracks) do pcall(function() data.track:Stop() end) end
     oldBoxingTracks = {}
     if Pride.AutoFarm then Pride.AutoFarm.Cleanup() end
@@ -1783,6 +1861,8 @@ _G.PrideHubUnload = function()
     if Pride.Barrage then Pride.Barrage.Reset() end
     if Pride.ESP then Pride.ESP.ClearAll() end
     if Pride.SkinChanger then Pride.SkinChanger.Cleanup() end
+    if Pride.Finishers then Pride.Finishers.Cleanup() end
+    if Pride.Emotes then Pride.Emotes.Cleanup() end
     if noclipConnection then pcall(function() noclipConnection:Disconnect() end) end
     if infJumpConn then pcall(function() infJumpConn:Disconnect() end) end
     if aspectConn then pcall(function() aspectConn:Disconnect() end) end
@@ -1803,5 +1883,7 @@ _G.VoidYBAFarm = {
         if Pride.StandFarm then Pride.StandFarm.Cleanup() end
         if Pride.SFE then Pride.SFE.Clear() end
         if Pride.SkinChanger then Pride.SkinChanger.Cleanup() end
+        if Pride.Finishers then Pride.Finishers.Cleanup() end
+        if Pride.Emotes then Pride.Emotes.Cleanup() end
     end
 }
