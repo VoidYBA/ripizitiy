@@ -46,36 +46,20 @@ local function playLocalEmote(emoteName)
     local char = LocalPlayer.Character
     if not char or not EmotesFolder:FindFirstChild(emoteName) then return end
     if getgenv().CurrentLocalEmote then
-        pcall(function() getgenv().CurrentLocalEmote:Stop() end)
+        pcall(function()
+            getgenv().CurrentLocalEmote:Stop()
+        end)
     end
     local emoteInstance = EmoteClass.new(char, emoteName)
-    emoteInstance.Finish = function(self) self:Stop() end
+    emoteInstance.Finish = function(self)
+        self:Stop()
+    end
     getgenv().CurrentLocalEmote = emoteInstance
     emoteInstance:Play()
 end
 
-function Pride.Emotes.UnlockAll()
-    local currentOwnedMap = {}
-    for _, item in ipairs(EmotesData.Owned) do
-        currentOwnedMap[item.Name] = true
-    end
-    local addedCount = 0
-    for _, folder in ipairs(EmotesFolder:GetChildren()) do
-        if folder:GetAttribute("Rarity") ~= nil and not currentOwnedMap[folder.Name] then
-            table.insert(EmotesData.Owned, { Name = folder.Name })
-            currentOwnedMap[folder.Name] = true
-            addedCount = addedCount + 1
-        end
-    end
-    forceRefreshEmoteGui()
-    if Pride.Notify then
-        Pride.Notify("Emotes", "Added: " .. addedCount .. " | Total: " .. #EmotesData.Owned, 4)
-    end
-    return addedCount
-end
-
-function Pride.Emotes.HookNetwork()
-    if getgenv().AllEmotesHooked then return end
+local function hookNetwork()
+    if getgenv().AllEmotesHooked then return false end
     getgenv().AllEmotesHooked = true
     local oldFire = NetworkClient.Fire
     hookfunction(oldFire, function(remoteName, action, arg1, arg2, ...)
@@ -97,6 +81,41 @@ function Pride.Emotes.HookNetwork()
         end
         return oldFire(remoteName, action, arg1, arg2, ...)
     end)
+    return true
+end
+
+function Pride.Emotes.UnlockAll()
+    local currentOwnedMap = {}
+    for _, item in ipairs(EmotesData.Owned) do
+        currentOwnedMap[item.Name] = true
+    end
+    local addedCount = 0
+    for _, folder in ipairs(EmotesFolder:GetChildren()) do
+        if folder:GetAttribute("Rarity") ~= nil and not currentOwnedMap[folder.Name] then
+            table.insert(EmotesData.Owned, { Name = folder.Name })
+            currentOwnedMap[folder.Name] = true
+            addedCount = addedCount + 1
+        end
+    end
+    forceRefreshEmoteGui()
+    local hooked = hookNetwork()
+    print("[Готово!] Добавлено новых эмоций: " .. addedCount .. ". Всего доступно: " .. #EmotesData.Owned)
+    if Pride.Notify then
+        Pride.Notify("Emotes", "Added: " .. addedCount .. " | Total: " .. #EmotesData.Owned, 4)
+    end
+    return addedCount
+end
+
+function Pride.Emotes.HookNetwork()
+    local hooked = hookNetwork()
+    if Pride.Notify then
+        Pride.Notify("Emotes", hooked and "Network hooked!" or "Already hooked", 3)
+    end
+    return hooked
+end
+
+function Pride.Emotes.ForceRefresh()
+    forceRefreshEmoteGui()
 end
 
 function Pride.Emotes.Cleanup()
