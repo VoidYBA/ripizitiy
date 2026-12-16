@@ -789,7 +789,6 @@ Pride.AutoFarm = loadModule("autofarm")
 Pride.AutoSell = loadModule("autosell")
 Pride.AutoBuy = loadModule("autobuy")
 Pride.ThreeDOff = loadModule("3doff")
-Pride.StandFarm = loadModule("standfarm")
 Pride.SkinChanger = loadModule("skinchanger")
 Pride.Finishers = loadModule("finishers")
 Pride.Emotes = loadModule("emotes")
@@ -798,9 +797,7 @@ local PlayerTab = Window:Tab({ Title = "Player 🏃", Icon = "user" })
 local ModifiersTab = Window:Tab({ Title = "Modifiers ✨", Icon = "sparkles" })
 local VisualsTab = Window:Tab({ Title = "Visuals 👁", Icon = "eye" })
 local AutofarmTab = Window:Tab({ Title = "Autofarm 🌾", Icon = "leaf" })
-local StandFarmTab = Window:Tab({ Title = "Stand Farm 🎯", Icon = "target" })
 local SkinChangerTab = Window:Tab({ Title = "Skin Changer 🎨", Icon = "palette" })
-local UnlockerTab = Window:Tab({ Title = "Unlocker 🔓", Icon = "unlock" })
 local SettingsTab = Window:Tab({ Title = "Settings ⚙", Icon = "settings" })
 
 local PlayerSection1 = PlayerTab:Section({ Title = "Move Stacking Boxing Shuffle" })
@@ -897,6 +894,76 @@ PlayerSection8:Toggle({ Title = "Predict", Value = config.Aim_Predict, Callback 
 PlayerSection8:Dropdown({ Title = "Aim Mode", Values = {"Default", "Silent"}, Default = config.Aim_Mode, Callback = function(v) config.Aim_Mode = v saveConfig() end })
 PlayerSection8:Dropdown({ Title = "Aim Part", Values = {"HumanoidRootPart", "Head"}, Default = config.Aim_Part, Callback = function(v) config.Aim_Part = v saveConfig() end })
 
+local PlayerSection7 = PlayerTab:Section({ Title = "Sticky Fingers Exploit" })
+PlayerSection7:Toggle({ Title = "Enable SFE", Value = config.SFE_Enabled, Callback = function(v)
+    config.SFE_Enabled = v
+    if not v and Pride.SFE then Pride.SFE.Clear() end
+    saveConfig()
+end })
+PlayerSection7:Toggle({ Title = "Auto Spam T, Z, X", Value = config.SFE_Spam, Callback = function(v) config.SFE_Spam = v saveConfig() end })
+
+local sfePlayerList = PlayerSection7:Dropdown({
+    Title = "Select Players",
+    Values = {},
+    Multi = true,
+    Callback = function(selected)
+        if Pride.SFE then Pride.SFE.SetTargets(selected) end
+    end
+})
+
+local function refreshSfeDropdown()
+    local names = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= player then table.insert(names, p.Name) end
+    end
+    pcall(function() sfePlayerList:Refresh(names, true) end)
+end
+refreshSfeDropdown()
+Players.PlayerAdded:Connect(refreshSfeDropdown)
+Players.PlayerRemoving:Connect(function(p)
+    if Pride.SFE then Pride.SFE.Targets[p] = nil end
+    refreshSfeDropdown()
+end)
+
+local UnlockerSection = PlayerTab:Section({ Title = "Unlocker 🔓" })
+
+if Pride.Finishers then
+    UnlockerSection:Toggle({ Title = "Enable Finisher System", Value = true, Callback = function(v)
+        Pride.Finishers.SetEnabled(v)
+    end })
+    UnlockerSection:Slider({ Title = "Finisher Cooldown (s)", Min = 0, Max = 30, Step = 0.5, Default = 4, Callback = function(v)
+        Pride.Finishers.SetCooldown(v)
+    end })
+    UnlockerSection:Button({ Title = "Test Selected Finisher", Callback = function()
+        Pride.Finishers.Test()
+    end })
+
+    local finisherDropdown = UnlockerSection:Dropdown({
+        Title = "Selected Finisher",
+        Values = {},
+        Default = nil,
+        Callback = function(v)
+            Pride.Finishers.SetSelected(v)
+        end,
+    })
+
+    local function refreshFinishersDropdown()
+        local names = Pride.Finishers.FinisherNames
+        if #names == 0 then return end
+        pcall(function() finisherDropdown:Refresh(names, true) end)
+    end
+    refreshFinishersDropdown()
+end
+
+if Pride.Emotes then
+    UnlockerSection:Button({ Title = "Unlock All YBA Emotes", Callback = function()
+        Pride.Emotes.UnlockAll()
+    end })
+    UnlockerSection:Button({ Title = "Hook Network (Emotes)", Callback = function()
+        Pride.Emotes.HookNetwork()
+    end })
+end
+
 local ModSection1 = ModifiersTab:Section({ Title = "Star Finger 360" })
 ModSection1:Toggle({ Title = "Enable Star Finger 360", Value = config.SP_T_Enabled, Callback = function(v) config.SP_T_Enabled = v saveConfig() end })
 
@@ -930,37 +997,6 @@ ModSection4:Toggle({ Title = "Idle Enabled", Value = config.IdleEnabled, Callbac
     saveConfig()
 end })
 ModSection4:Slider({ Title = "Idle Time", Min = 0, Max = 10, Step = 1, Default = config.IdleTime, Callback = function(v) config.IdleTime = v saveConfig() end })
-
-local PlayerSection7 = PlayerTab:Section({ Title = "Sticky Fingers Exploit" })
-PlayerSection7:Toggle({ Title = "Enable SFE", Value = config.SFE_Enabled, Callback = function(v)
-    config.SFE_Enabled = v
-    if not v and Pride.SFE then Pride.SFE.Clear() end
-    saveConfig()
-end })
-PlayerSection7:Toggle({ Title = "Auto Spam T, Z, X", Value = config.SFE_Spam, Callback = function(v) config.SFE_Spam = v saveConfig() end })
-
-local sfePlayerList = PlayerSection7:Dropdown({
-    Title = "Select Players",
-    Values = {},
-    Multi = true,
-    Callback = function(selected)
-        if Pride.SFE then Pride.SFE.SetTargets(selected) end
-    end
-})
-
-local function refreshSfeDropdown()
-    local names = {}
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= player then table.insert(names, p.Name) end
-    end
-    pcall(function() sfePlayerList:Refresh(names, true) end)
-end
-refreshSfeDropdown()
-Players.PlayerAdded:Connect(refreshSfeDropdown)
-Players.PlayerRemoving:Connect(function(p)
-    if Pride.SFE then Pride.SFE.Targets[p] = nil end
-    refreshSfeDropdown()
-end)
 
 local VisSection1 = VisualsTab:Section({ Title = "Player ESP" })
 VisSection1:Toggle({ Title = "Enable ESP", Value = config.ESP_Enabled, Callback = function(v)
@@ -1096,6 +1132,37 @@ VisSection11:Toggle({ Title = "Enable Boost FPS", Value = config.BoostFPS_Enable
     saveConfig()
 end })
 
+if Pride.SkinChanger then
+    local skinTabSection = SkinChangerTab:Section({ Title = "Select Stand" })
+    skinTabSection:Dropdown({
+        Title = "Stand",
+        Values = Pride.SkinChanger.GetStandNames(),
+        Default = Pride.SkinChanger.GetStandNames()[1],
+        Callback = function(selected)
+            Pride.SkinChanger.ApplyByStand(selected)
+        end,
+    })
+
+    local skinButtonsSection = SkinChangerTab:Section({ Title = "Skins" })
+    for _, skin in ipairs(Pride.SkinChanger.SKINS_CONFIG) do
+        local hasId = skin.Id and skin.Id ~= ""
+        skinButtonsSection:Button({
+            Title = hasId and skin.Name or (skin.Name .. " — No skin yet"),
+            Callback = function()
+                Pride.SkinChanger.Apply(skin.Name)
+            end,
+        })
+    end
+
+    local skinOrigBtn = SkinChangerTab:Section({ Title = "Reset" })
+    skinOrigBtn:Button({
+        Title = "Original Stand (Off)",
+        Callback = function()
+            Pride.SkinChanger.Clear()
+        end,
+    })
+end
+
 local SettingsSection = SettingsTab:Section({ Title = "GUI Settings" })
 SettingsSection:Input({ Title = "Hide GUI Keybind", Value = config.HideGuiKey, Callback = function(k) config.HideGuiKey = k saveConfig() end })
 
@@ -1167,100 +1234,6 @@ for _, itemName in ipairs(Pride.Utils.SELL_ITEMS_DEFAULT) do
     AutofarmSection5:Toggle({ Title = "Collect: " .. itemName, Value = AutoCollectItems[itemName] ~= false, Callback = function(v)
         AutoCollectItems[itemName] = v
         saveAutofarmConfig()
-    end })
-end
-
-local StandFarmSection = StandFarmTab:Section({ Title = "Stand Farm Settings" })
-StandFarmSection:Toggle({ Title = "Enable Stand Farm", Value = false, Callback = function(v)
-    if Pride.StandFarm then Pride.StandFarm.Toggle(v) end
-end })
-StandFarmSection:Toggle({ Title = "Keep Any Shiny", Value = false, Callback = function(v)
-    if Pride.StandFarm then Pride.StandFarm.KeepAnyShiny = v end
-end })
-StandFarmSection:Slider({ Title = "Pity Target (0 = off)", Min = 0, Max = 500, Step = 1, Default = 0, Callback = function(v)
-    if Pride.StandFarm then Pride.StandFarm.PityTarget = v end
-end })
-StandFarmSection:Slider({ Title = "Delay (s)", Min = 0.1, Max = 2, Step = 0.05, Default = 0.25, Callback = function(v)
-    if Pride.StandFarm then Pride.StandFarm.Delay = v end
-end })
-
-local wantedStandsList = {"Star Platinum", "The World", "Killer Queen", "Gold Experience", "King Crimson", "Crazy Diamond", "Purple Haze", "D4C", "Made in Heaven", "Tusk ACT 4"}
-StandFarmSection:Dropdown({
-    Title = "Wanted Stands",
-    Values = wantedStandsList,
-    Multi = true,
-    Callback = function(selected)
-        if Pride.StandFarm then Pride.StandFarm.SetWanted(selected) end
-    end
-})
-
-if Pride.SkinChanger then
-    local skinTabSection = SkinChangerTab:Section({ Title = "Select Stand" })
-    skinTabSection:Dropdown({
-        Title = "Stand",
-        Values = Pride.SkinChanger.GetStandNames(),
-        Default = Pride.SkinChanger.GetStandNames()[1],
-        Callback = function(selected)
-            Pride.SkinChanger.ApplyByStand(selected)
-        end,
-    })
-
-    local skinButtonsSection = SkinChangerTab:Section({ Title = "Skins" })
-    for _, skin in ipairs(Pride.SkinChanger.SKINS_CONFIG) do
-        local hasId = skin.Id and skin.Id ~= ""
-        skinButtonsSection:Button({
-            Title = hasId and skin.Name or (skin.Name .. " — No skin yet"),
-            Callback = function()
-                Pride.SkinChanger.Apply(skin.Name)
-            end,
-        })
-    end
-
-    local skinOrigBtn = SkinChangerTab:Section({ Title = "Reset" })
-    skinOrigBtn:Button({
-        Title = "Original Stand (Off)",
-        Callback = function()
-            Pride.SkinChanger.Clear()
-        end,
-    })
-end
-
-if Pride.Finishers then
-    local unlockerFinSection = UnlockerTab:Section({ Title = "Finishers" })
-    unlockerFinSection:Toggle({ Title = "Enable Finisher System", Value = true, Callback = function(v)
-        Pride.Finishers.SetEnabled(v)
-    end })
-    unlockerFinSection:Slider({ Title = "Cooldown (s)", Min = 0, Max = 30, Step = 0.5, Default = 4, Callback = function(v)
-        Pride.Finishers.SetCooldown(v)
-    end })
-    unlockerFinSection:Button({ Title = "Test Selected Finisher", Callback = function()
-        Pride.Finishers.Test()
-    end })
-
-    local finisherDropdown = unlockerFinSection:Dropdown({
-        Title = "Selected Finisher",
-        Values = {},
-        Default = nil,
-        Callback = function(v)
-            Pride.Finishers.SetSelected(v)
-        end,
-    })
-
-    local function refreshFinishersDropdown()
-        local names = Pride.Finishers.FinisherNames
-        if #names == 0 then return end
-        pcall(function() finisherDropdown:Refresh(names, true) end)
-    end
-    refreshFinishersDropdown()
-end
-
-if Pride.Emotes then
-    local unlockerEmoteSection = UnlockerTab:Section({ Title = "Emotes" })
-    unlockerEmoteSection:Button({ Title = "Unlock All YBA Emotes", Callback = function()
-        Pride.Emotes.UnlockAll()
-    end })
-    unlockerEmoteSection:Button({ Title = "Hook Network (Emotes)", Callback = function()
-        Pride.Emotes.HookNetwork()
     end })
 end
 
@@ -1856,7 +1829,6 @@ _G.PrideHubUnload = function()
     if Pride.AutoSell then Pride.AutoSell.Cleanup() end
     if Pride.AutoBuy then Pride.AutoBuy.Cleanup() end
     if Pride.ThreeDOff then Pride.ThreeDOff.Cleanup() end
-    if Pride.StandFarm then Pride.StandFarm.Cleanup() end
     if Pride.SFE then Pride.SFE.Clear() end
     if Pride.Barrage then Pride.Barrage.Reset() end
     if Pride.ESP then Pride.ESP.ClearAll() end
@@ -1880,7 +1852,6 @@ _G.VoidYBAFarm = {
         if Pride.AutoSell then Pride.AutoSell.Cleanup() end
         if Pride.AutoBuy then Pride.AutoBuy.Cleanup() end
         if Pride.ThreeDOff then Pride.ThreeDOff.Cleanup() end
-        if Pride.StandFarm then Pride.StandFarm.Cleanup() end
         if Pride.SFE then Pride.SFE.Clear() end
         if Pride.SkinChanger then Pride.SkinChanger.Cleanup() end
         if Pride.Finishers then Pride.Finishers.Cleanup() end
